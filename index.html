@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestion atelier</title>
+<meta name="claude:search" content="Application de gestion pour un petit atelier de créations artisanales (chocolats personnalisés, gâteaux, fleurs en satin). On y saisit les achats, le stock de matières, les fiches produits avec calcul du coût de revient, du prix de vente conseillé et de la marge, les commandes clients et le partage du bénéfice entre deux associés. Interface mobile avec onglets en bas, galerie photos et scans de bons d'achat.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Plan : outil mobile à une colonne, onglets en bas, feuilles de saisie qui montent du bas. Neutres tirés vers le prune, accent framboise (satin). */
+:root{--bg:#F6F2F5;--surface:#FFFFFF;--ink:#2A1F27;--muted:#76656F;--line:#E6DCE2;--accent:#9B2C5E;--accent-ink:#FFFFFF;--accent-soft:#F4DDE8;--good:#1F7A52;--good-soft:#DDF1E7;--warn:#9A5B00;--warn-soft:#FBEBCF;--bad:#B3261E;--bad-soft:#FBDEDB;--display:"Bricolage Grotesque","Figtree",system-ui,sans-serif;--body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1A1418;--surface:#261D23;--ink:#F3EAEF;--muted:#AD9CA6;--line:#3B2E36;--accent:#E884B0;--accent-ink:#2A0F1C;--accent-soft:#48273A;--good:#6FD3A3;--good-soft:#173A2A;--warn:#F0BC5E;--warn-soft:#40300F;--bad:#F2928B;--bad-soft:#4A1F1C}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#1A1418;--surface:#261D23;--ink:#F3EAEF;--muted:#AD9CA6;--line:#3B2E36;--accent:#E884B0;--accent-ink:#2A0F1C;--accent-soft:#48273A;--good:#6FD3A3;--good-soft:#173A2A;--warn:#F0BC5E;--warn-soft:#40300F;--bad:#F2928B;--bad-soft:#4A1F1C}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--body);-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{height:100%;display:flex;flex-direction:column;max-width:720px;margin:0 auto}
+.top{display:flex;align-items:center;gap:12px;padding:14px 16px 10px}
+.top h1{font:700 22px/1.1 var(--display);margin:0;flex:1;text-wrap:balance}
+.icon-btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;height:40px;padding:0 12px;font:600 14px var(--body);cursor:pointer}
+#note{margin:0 16px 8px;padding:10px 12px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-size:14px}
+main{flex:1;overflow-y:auto;padding:4px 16px 24px;display:flex;flex-direction:column;gap:14px}
+nav.tabs{display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line)}
+nav.tabs button{border:0;background:none;color:var(--muted);font:600 12px var(--body);padding:8px 2px 10px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+nav.tabs button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs button[aria-current="page"]{color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{border:0;border-radius:12px;background:var(--accent);color:var(--accent-ink);font:700 15px var(--body);padding:12px 16px;cursor:pointer;min-height:44px}
+.btn.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:var(--bad-soft);color:var(--bad)}
+.btn.small{padding:8px 12px;min-height:36px;font-size:14px;border-radius:10px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row.between{justify-content:space-between}
+.grow{flex:1;min-width:0}
+.seg{display:flex;background:var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:none;color:var(--muted);font:600 14px var(--body);padding:8px 6px;border-radius:9px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px}
+.tile .k{font-size:13px;color:var(--muted)}
+.tile .v{font:700 21px/1.2 var(--display);font-variant-numeric:tabular-nums;margin-top:2px;overflow-wrap:anywhere}
+.v.pos{color:var(--good)}.v.neg{color:var(--bad)}
+h2.sec{font:700 16px var(--display);margin:6px 0 -6px}
+.list{display:flex;flex-direction:column;gap:8px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;gap:12px;align-items:center;text-align:left;width:100%;color:inherit;font:inherit;cursor:pointer}
+.card.static{cursor:default}
+.card .t{font-weight:600;overflow-wrap:anywhere}
+.card .s{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.card .n{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.card .n small{display:block;font-weight:500;color:var(--muted);font-size:12px}
+.thumb{width:52px;height:52px;border-radius:10px;object-fit:cover;background:var(--accent-soft);flex:none;display:grid;place-items:center;color:var(--accent);font:700 18px var(--display)}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--line);color:var(--muted);white-space:nowrap}
+.pill.good{background:var(--good-soft);color:var(--good)}.pill.warn{background:var(--warn-soft);color:var(--warn)}.pill.bad{background:var(--bad-soft);color:var(--bad)}.pill.acc{background:var(--accent-soft);color:var(--accent)}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:18px;color:var(--muted);font-size:15px}
+.steps{margin:8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.gal button{border:0;padding:0;background:var(--accent-soft);border-radius:12px;overflow:hidden;aspect-ratio:1;cursor:pointer;position:relative}
+.gal img{width:100%;height:100%;object-fit:cover;display:block}
+.gal span{position:absolute;left:0;right:0;bottom:0;padding:14px 6px 4px;font-size:12px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.65));text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.balance{background:var(--accent-soft);color:var(--ink);border-radius:14px;padding:14px;font-weight:600}
+.balance b{color:var(--accent)}
+table.kv{width:100%;border-collapse:collapse;font-size:15px}
+table.kv td{padding:5px 0;border-bottom:1px solid var(--line)}
+table.kv td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+table.kv tr.tot td{border-bottom:0;font-weight:700}
+</style>
+<div id="app">
+  <header class="top">
+    <h1 id="title">Accueil</h1>
+    <button class="icon-btn" data-act="settings" id="btn-settings">Réglages</button>
+  </header>
+  <div id="note" hidden></div>
+  <main id="view"><div class="empty">Chargement de vos données…</div></main>
+  <nav class="tabs" aria-label="Sections">
+    <button data-tab="accueil"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Accueil</button>
+    <button data-tab="commandes"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Commandes</button>
+    <button data-tab="produits"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10"/></svg>Produits</button>
+    <button data-tab="stock"><svg viewBox="0 0 24 24"><path d="M3 9h18v11H3zM7 9V5h10v4M9 14h6"/></svg>Stock</button>
+    <button data-tab="associes"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 6 2 6 5.5"/></svg>Associés</button>
+  </nav>
+</div>
+
+<style>
+.sheet{position:fixed;inset:0;background:rgba(20,10,16,.5);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.sheet-box{background:var(--bg);width:100%;max-width:720px;max-height:94%;border-radius:18px 18px 0 0;display:flex;flex-direction:column}
+.sheet-box>header{display:flex;align-items:center;gap:10px;padding:14px 16px 8px}
+.sheet-box>header h2{font:700 19px var(--display);margin:0;flex:1}
+#sheet-body{overflow-y:auto;padding:4px 16px 16px;display:flex;flex-direction:column;gap:12px}
+#sheet-foot{display:flex;gap:10px;padding:10px 16px 16px;border-top:1px solid var(--line);flex-wrap:wrap}
+#sheet-foot .btn{flex:1}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--muted);flex:1;min-width:120px}
+input,select,textarea{font:400 16px var(--body);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;min-width:0}
+textarea{min-height:64px;resize:vertical}
+.line{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.line .x{border:0;background:none;color:var(--bad);font:600 13px var(--body);cursor:pointer;padding:4px 0;align-self:flex-end}
+.hint{font-size:13px;color:var(--muted)}
+.panel{background:var(--surface);border:2px solid var(--accent);border-radius:14px;padding:12px}
+.panel .big{font:700 26px/1.1 var(--display);color:var(--accent);font-variant-numeric:tabular-nums}
+.files{display:flex;gap:8px;flex-wrap:wrap}
+.files .fi{position:relative;width:72px;height:72px;border-radius:10px;overflow:hidden;background:var(--accent-soft);display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--accent)}
+.files img{width:100%;height:100%;object-fit:cover}
+.files .fi button.del{position:absolute;top:2px;right:2px;border:0;border-radius:99px;width:22px;height:22px;background:rgba(0,0,0,.6);color:#fff;font-weight:700;cursor:pointer;line-height:1}
+.files .fi button.open{position:absolute;inset:0;border:0;background:none;cursor:pointer}
+#light{position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
+#light img{max-width:100%;max-height:80%;border-radius:8px}
+#light p{color:#fff;margin:0;text-align:center}
+#confirm{position:fixed;inset:0;background:rgba(20,10,16,.55);z-index:40;display:grid;place-items:center;padding:24px}
+#confirm>div{background:var(--surface);border-radius:16px;padding:18px;max-width:360px;width:100%;display:flex;flex-direction:column;gap:14px}
+#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px;font-weight:600;z-index:50;max-width:90%;text-align:center}
+</style>
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-box" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <header><h2 id="sheet-title"></h2><button class="icon-btn" data-act="close">Fermer</button></header>
+    <div id="sheet-body"></div>
+    <footer id="sheet-foot"></footer>
+  </div>
+</div>
+<div id="light" hidden><img id="light-img" alt=""><p id="light-cap"></p><div class="row"><button class="btn ghost" data-act="light-close">Fermer</button><button class="btn danger" id="light-del" data-act="photo-del">Supprimer la photo</button></div></div>
+<div id="confirm" hidden><div><div id="confirm-msg"></div><div class="row"><button class="btn ghost grow" data-act="confirm-no">Annuler</button><button class="btn danger grow" data-act="confirm-yes" id="confirm-yes">Supprimer</button></div></div></div>
+<div id="toast" hidden role="status"></div>
+<div id="login" hidden style="position:fixed;inset:0;background:var(--bg);z-index:60;display:flex;align-items:center;justify-content:center;padding:24px">
+  <form id="l-form" style="width:100%;max-width:360px;display:flex;flex-direction:column;gap:12px">
+    <h1 style="font:700 24px var(--display);margin:0">Connexion</h1>
+    <p class="hint" style="margin:0">Accès réservé aux deux associés.</p>
+    <label class="f">Adresse e-mail<input id="l-mail" type="email" autocomplete="username" required></label>
+    <label class="f">Mot de passe<input id="l-pw" type="password" autocomplete="current-password" required></label>
+    <p id="l-err" style="color:var(--bad);margin:0;font-size:14px;min-height:1em"></p>
+    <button class="btn" id="l-btn" type="submit">Se connecter</button>
+  </form>
+</div>
+<datalist id="units"><option value="kg"><option value="g"><option value="L"><option value="ml"><option value="pièce"><option value="m"><option value="cm"><option value="rouleau"><option value="feuille"><option value="boîte"></datalist>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(String(v??'').replace(/\s/g,'').replace(',','.'));return isFinite(n)?n:0};
+const nf0=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}),nf3=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:3});
+const money=n=>nf0.format(Math.round(n||0))+' DA';
+const qty=n=>nf3.format(n||0);
+const pct=n=>isFinite(n)?nf0.format(n)+' %':'–';
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dfmt=s=>{if(!s)return'';const a=String(s).split('-');return a.length===3?a[2]+'/'+a[1]+'/'+a[0]:String(s)};
+const SB_URL='https://leiibrubndozrhaotfpu.supabase.co';
+const SB_KEY='sb_publishable_xYRsitre6NqOFY0VvgPZlg_yiWpTXum';
+const BUCKET='fichiers';
+const publicUrl=p=>`${SB_URL}/storage/v1/object/public/${BUCKET}/${p}`;
+const blobUrl=id=>publicUrl(id);
+
+const S={cfg:{},materials:[],purchases:[],products:[],orders:[],expenses:[],settlements:[],photos:[]};
+const COLS=['materials','purchases','products','orders','expenses','settlements','photos'];
+const loaded={};let db=null,assets=null,loadTimer=null;
+let ui={tab:'accueil',stockSub:'matieres',prodSub:'fiches',orderFilter:'encours'};
+let F=null;            // état du formulaire ouvert
+let pendingConfirm=null,lightPhoto=null;
+const TITLES={accueil:'Accueil',commandes:'Commandes',produits:'Produits',stock:'Achats et stock',associes:'Associés'};
+const STATUS={commande:['À fabriquer','warn'],prete:['Prête','acc'],livree:['Livrée','good'],annulee:['Annulée','']};
+const cfg=()=>({nameA:'Associé 1',nameB:'Associé 2',hourlyRate:0,overheadPct:0,defaultMargin:50,...S.cfg});
+const pname=k=>k==='B'?cfg().nameB:cfg().nameA;
+const byId=(c,id)=>S[c].find(x=>x.id===id);
+
+/* ---------- Calculs ---------- */
+function matStats(){
+  const m={};
+  S.materials.forEach(x=>{const q0=num(x.stock0),c0=num(x.cost0);m[x.id]={in:q0,cost:q0*c0,out:0,adj:num(x.adjust),c0}});
+  S.purchases.forEach(p=>(p.lines||[]).forEach(l=>{const s=m[l.materialId];if(s){s.in+=num(l.qty);s.cost+=num(l.total)}}));
+  S.orders.forEach(o=>(o.consumed||[]).forEach(l=>{const s=m[l.materialId];if(s)s.out+=num(l.qty)}));
+  for(const id in m){const s=m[id];s.stock=s.in-s.out+s.adj;s.avg=s.in>0?s.cost/s.in:s.c0}
+  return m;
+}
+function costOf(recipe,laborMin,ms){
+  let mat=0,emb=0;
+  (recipe||[]).forEach(r=>{const m=byId('materials',r.materialId),s=ms[r.materialId];if(!m||!s)return;const c=num(r.qty)*s.avg;if(m.cat==='emballage')emb+=c;else mat+=c});
+  const labor=num(laborMin)/60*num(cfg().hourlyRate),over=(mat+emb)*num(cfg().overheadPct)/100;
+  return{mat,emb,labor,over,total:mat+emb+labor+over};
+}
+function priceFrom(c,marginPct,price){
+  const margin=(marginPct===''||marginPct==null)?num(cfg().defaultMargin):num(marginPct);
+  const suggested=Math.ceil(c.total*(1+margin/100)/10)*10;
+  const p=num(price)||suggested,profit=p-c.total;
+  return{...c,margin,suggested,price:p,profit,rateCost:c.total>0?profit/c.total*100:NaN,ratePrice:p>0?profit/p*100:NaN};
+}
+const pricing=(p,ms)=>priceFrom(costOf(p.recipe,p.laborMin,ms),p.marginPct,p.price);
+const orderTotal=o=>(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.unitPrice),0);
+const orderCost=o=>(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.unitCost),0);
+const orderPaid=o=>(o.payments||[]).reduce((a,p)=>a+num(p.amount),0);
+function finance(){
+  const f={paid:{A:0,B:0},got:{A:0,B:0},settle:{A:0,B:0},moves:[]};
+  const k=v=>v==='B'?'B':'A';
+  S.purchases.forEach(p=>{f.paid[k(p.paidBy)]+=num(p.total);f.moves.push({date:p.date,dir:'out',label:'Achat'+(p.supplier?' · '+p.supplier:''),amount:num(p.total),by:k(p.paidBy)})});
+  S.expenses.forEach(p=>{f.paid[k(p.paidBy)]+=num(p.amount);f.moves.push({date:p.date,dir:'out',label:'Dépense · '+(p.label||''),amount:num(p.amount),by:k(p.paidBy)})});
+  S.orders.forEach(o=>(o.payments||[]).forEach(pm=>{f.got[k(pm.by)]+=num(pm.amount);f.moves.push({date:pm.date,dir:'in',label:'Encaissement · '+(o.client||'client'),amount:num(pm.amount),by:k(pm.by)})}));
+  S.settlements.forEach(s=>{const from=k(s.from),to=from==='A'?'B':'A';f.settle[from]-=num(s.amount);f.settle[to]+=num(s.amount)});
+  f.in=f.got.A+f.got.B;f.out=f.paid.A+f.paid.B;f.result=f.in-f.out;
+  f.net={A:f.got.A-f.paid.A+f.settle.A,B:f.got.B-f.paid.B+f.settle.B};
+  f.aOwesB=f.net.A-f.result/2;
+  f.moves.sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  return f;
+}
+function consumptionFor(lines){
+  const map={};
+  (lines||[]).forEach(l=>{const p=byId('products',l.productId);(p?.recipe||[]).forEach(r=>{map[r.materialId]=(map[r.materialId]||0)+num(r.qty)*num(l.qty)})});
+  return Object.entries(map).map(([materialId,q])=>({materialId,qty:q}));
+}
+const productPhoto=id=>S.photos.find(p=>p.productId===id);
+
+/* ---------- Affichage ---------- */
+let raf=0;
+function scheduleRender(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;render()})}
+function thumb(photo,name){return photo?`<img class="thumb" src="${esc(blobUrl(photo.assetId))}" alt="">`:`<span class="thumb">${esc((name||'?').trim().charAt(0).toUpperCase())}</span>`}
+function seg(key,opts){return `<div class="seg">${opts.map(([v,l])=>`<button data-act="seg" data-key="${key}" data-val="${v}" aria-pressed="${ui[key]===v}">${l}</button>`).join('')}</div>`}
+function render(){
+  $('#title').textContent=TITLES[ui.tab];
+  document.querySelectorAll('nav.tabs button').forEach(b=>b.dataset.tab===ui.tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  const v=$('#view'),top=v.scrollTop;
+  v.innerHTML=({accueil:vAccueil,commandes:vCommandes,produits:vProduits,stock:vStock,associes:vAssocies})[ui.tab]();
+  v.scrollTop=top;
+}
+function orderCard(o){
+  const t=orderTotal(o),paid=orderPaid(o),st=STATUS[o.status]||STATUS.commande;
+  const late=o.deliveryDate&&o.deliveryDate<today()&&(o.status==='commande'||o.status==='prete');
+  const items=(o.lines||[]).map(l=>qty(l.qty)+' × '+(l.name||'')).join(', ');
+  return `<button class="card" data-act="order-open" data-id="${esc(o.id)}"><div class="grow"><div class="t">${esc(o.client||'Client')}</div><div class="s">${esc(items)}</div><div class="row" style="margin-top:6px;gap:6px"><span class="pill ${st[1]}">${st[0]}</span>${o.deliveryDate?`<span class="pill ${late?'bad':''}">${late?'En retard · ':'Livraison '}${esc(dfmt(o.deliveryDate))}</span>`:''}</div></div><div class="n">${money(t)}<small>${t-paid>0.5?'reste '+money(t-paid):'payée'}</small></div></button>`;
+}
+function vAccueil(){
+  const empty=!S.materials.length&&!S.products.length&&!S.orders.length&&!S.purchases.length;
+  if(empty)return `<div class="empty"><strong style="color:var(--ink)">Bienvenue. Voici par où commencer :</strong><ol class="steps"><li>Dans <b>Réglages</b>, indiquez les prénoms des deux associés.</li><li>Dans <b>Stock</b>, enregistrez un achat : les matières se créent en même temps et leur prix est mémorisé.</li><li>Dans <b>Produits</b>, créez une fiche avec sa recette : le coût de revient et le prix de vente conseillé se calculent tout seuls.</li><li>Dans <b>Commandes</b>, saisissez chaque commande client et ses paiements.</li></ol></div><div class="row"><button class="btn grow" data-act="purchase-new">Enregistrer un achat</button><button class="btn ghost grow" data-act="settings">Ouvrir les réglages</button></div>`;
+  const ym=today().slice(0,7),f=finance(),ms=matStats();
+  let mi=0,mo=0;f.moves.forEach(m=>{if(String(m.date).startsWith(ym)){if(m.dir==='in')mi+=m.amount;else mo+=m.amount}});
+  const open=S.orders.filter(o=>o.status==='commande'||o.status==='prete').sort((a,b)=>String(a.deliveryDate||'9').localeCompare(String(b.deliveryDate||'9')));
+  const due=S.orders.filter(o=>o.status!=='annulee').reduce((a,o)=>a+Math.max(0,orderTotal(o)-orderPaid(o)),0);
+  const low=S.materials.filter(m=>num(m.alert)>0&&ms[m.id].stock<=num(m.alert));
+  const delivered=S.orders.filter(o=>o.status==='livree'&&String(o.deliveryDate||o.date).startsWith(ym));
+  const marge=delivered.reduce((a,o)=>a+orderTotal(o)-orderCost(o),0);
+  const r=mi-mo;
+  return `<div class="tiles">
+    <div class="tile"><div class="k">Encaissé ce mois</div><div class="v">${money(mi)}</div></div>
+    <div class="tile"><div class="k">Dépensé ce mois</div><div class="v">${money(mo)}</div></div>
+    <div class="tile"><div class="k">Résultat du mois</div><div class="v ${r>=0?'pos':'neg'}">${money(r)}</div></div>
+    <div class="tile"><div class="k">Reste à encaisser</div><div class="v">${money(due)}</div></div>
+    <div class="tile" style="grid-column:1/-1"><div class="k">Marge sur les commandes livrées ce mois (ventes moins coût de revient)</div><div class="v ${marge>=0?'pos':'neg'}">${money(marge)}</div></div>
+  </div>
+  <div class="row"><button class="btn grow" data-act="order-new">Nouvelle commande</button><button class="btn ghost grow" data-act="purchase-new">Nouvel achat</button></div>
+  <h2 class="sec">Commandes à préparer (${open.length})</h2>
+  <div class="list">${open.length?open.slice(0,8).map(orderCard).join(''):'<div class="empty">Aucune commande en attente.</div>'}</div>
+  <h2 class="sec">Stock bas (${low.length})</h2>
+  <div class="list">${low.length?low.map(m=>`<button class="card" data-act="mat-open" data-id="${esc(m.id)}"><div class="grow"><div class="t">${esc(m.name)}</div><div class="s">Seuil d'alerte : ${qty(m.alert)} ${esc(m.unit)}</div></div><div class="n"><span class="pill bad">${qty(ms[m.id].stock)} ${esc(m.unit)}</span></div></button>`).join(''):'<div class="empty">Aucune matière sous son seuil d\'alerte.</div>'}</div>`;
+}
+function vCommandes(){
+  const fl=ui.orderFilter;
+  const list=S.orders.filter(o=>fl==='toutes'||(fl==='encours'?(o.status==='commande'||o.status==='prete'):o.status==='livree'))
+    .sort((a,b)=>fl==='encours'?String(a.deliveryDate||'9').localeCompare(String(b.deliveryDate||'9')):String(b.date).localeCompare(String(a.date)));
+  return `<button class="btn" data-act="order-new">Nouvelle commande</button>${seg('orderFilter',[['encours','En cours'],['livrees','Livrées'],['toutes','Toutes']])}
+  <div class="list">${list.length?list.map(orderCard).join(''):'<div class="empty">Aucune commande dans cette liste.</div>'}</div>`;
+}
+function vProduits(){
+  const head=seg('prodSub',[['fiches','Fiches et prix'],['galerie','Galerie photos']]);
+  if(ui.prodSub==='galerie'){
+    const ph=[...S.photos].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+    return head+(assets?'<button class="btn" data-act="photo-new">Ajouter des photos</button>':'<div class="hint">L\'ajout de photos est réservé aux personnes qui ont le niveau Éditeur sur cette page.</div>')+
+    (ph.length?`<div class="gal">${ph.map(p=>`<button data-act="photo-open" data-id="${esc(p.id)}"><img loading="lazy" src="${esc(blobUrl(p.assetId))}" alt="${esc(p.caption||'Photo produit')}">${p.caption?`<span>${esc(p.caption)}</span>`:''}</button>`).join('')}</div>`:'<div class="empty">Aucune photo pour l\'instant. Ajoutez les photos de vos créations pour les montrer à vos clients.</div>');
+  }
+  const ms=matStats();
+  const list=[...S.products].sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  return head+`<button class="btn" data-act="prod-new">Nouveau produit</button><div class="list">${list.length?list.map(p=>{const c=pricing(p,ms);const warn=!(p.recipe||[]).length?'<span class="pill warn">Recette à saisir</span>':c.profit<0?'<span class="pill bad">Vendu à perte</span>':`<span class="pill good">Bénéfice ${money(c.profit)} · ${pct(c.rateCost)}</span>`;
+    return `<button class="card" data-act="prod-open" data-id="${esc(p.id)}">${thumb(productPhoto(p.id),p.name)}<div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${esc(p.category||'')}${p.category?' · ':''}Coût ${money(c.total)}</div><div style="margin-top:4px">${warn}</div></div><div class="n">${money(c.price)}<small>${num(p.price)?'prix fixé':'prix conseillé'}</small></div></button>`}).join(''):'<div class="empty">Créez une fiche par produit (chocolat personnalisé, gâteau, bouquet en satin…). Indiquez sa recette et l\'outil calcule le coût de revient et le prix de vente.</div>'}</div>`;
+}
+function vStock(){
+  const head=seg('stockSub',[['matieres','Matières'],['achats','Achats'],['depenses','Autres dépenses']]);
+  if(ui.stockSub==='achats'){
+    const l=[...S.purchases].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+    return head+`<button class="btn" data-act="purchase-new">Nouvel achat</button><div class="list">${l.length?l.map(p=>`<button class="card" data-act="purchase-open" data-id="${esc(p.id)}"><div class="grow"><div class="t">${esc(p.supplier||'Achat')}</div><div class="s">${esc(dfmt(p.date))} · payé par ${esc(pname(p.paidBy))}${(p.receiptIds||[]).length?' · '+p.receiptIds.length+' bon(s) scanné(s)':''}</div></div><div class="n">${money(p.total)}</div></button>`).join(''):'<div class="empty">Aucun achat enregistré.</div>'}</div>`;
+  }
+  if(ui.stockSub==='depenses'){
+    const l=[...S.expenses].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+    return head+`<div class="hint">Les dépenses qui ne sont pas des matières : livraison, publicité, matériel, location…</div><button class="btn" data-act="exp-new">Nouvelle dépense</button><div class="list">${l.length?l.map(p=>`<button class="card" data-act="exp-open" data-id="${esc(p.id)}"><div class="grow"><div class="t">${esc(p.label||'Dépense')}</div><div class="s">${esc(dfmt(p.date))} · payé par ${esc(pname(p.paidBy))}</div></div><div class="n">${money(p.amount)}</div></button>`).join(''):'<div class="empty">Aucune dépense enregistrée.</div>'}</div>`;
+  }
+  const ms=matStats();let val=0;S.materials.forEach(m=>val+=Math.max(0,ms[m.id].stock)*ms[m.id].avg);
+  const l=[...S.materials].sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  return head+`<div class="tile"><div class="k">Valeur du stock de matières</div><div class="v">${money(val)}</div></div><div class="row"><button class="btn grow" data-act="mat-new">Nouvelle matière</button><button class="btn ghost grow" data-act="purchase-new">Nouvel achat</button></div>
+  <div class="list">${l.length?l.map(m=>{const s=ms[m.id],low=num(m.alert)>0&&s.stock<=num(m.alert);return `<button class="card" data-act="mat-open" data-id="${esc(m.id)}"><div class="grow"><div class="t">${esc(m.name)}</div><div class="s">${m.cat==='emballage'?'Emballage':'Matière première'} · ${money(s.avg)} / ${esc(m.unit)}</div></div><div class="n"><span class="pill ${low?'bad':s.stock>0?'good':''}">${qty(s.stock)} ${esc(m.unit)}</span></div></button>`}).join(''):'<div class="empty">Vos matières premières et emballages apparaîtront ici avec leur stock et leur prix moyen d\'achat.</div>'}</div>`;
+}
+function vAssocies(){
+  const f=finance(),c=cfg(),d=f.aOwesB;
+  const bal=Math.abs(d)<1?'Les comptes sont équilibrés entre vous deux.':d>0?`<b>${esc(c.nameA)}</b> doit verser <b>${money(d)}</b> à <b>${esc(c.nameB)}</b> pour que chacun ait sa part.`:`<b>${esc(c.nameB)}</b> doit verser <b>${money(-d)}</b> à <b>${esc(c.nameA)}</b> pour que chacun ait sa part.`;
+  const col=k=>`<div class="tile"><div class="k">${esc(pname(k))}</div><table class="kv"><tr><td>A encaissé</td><td>${money(f.got[k])}</td></tr><tr><td>A payé</td><td>${money(f.paid[k])}</td></tr><tr><td>Règlements</td><td>${money(f.settle[k])}</td></tr><tr class="tot"><td>Argent en main</td><td>${money(f.net[k])}</td></tr></table></div>`;
+  return `<div class="tiles"><div class="tile"><div class="k">Total encaissé</div><div class="v">${money(f.in)}</div></div><div class="tile"><div class="k">Total dépensé</div><div class="v">${money(f.out)}</div></div>
+  <div class="tile"><div class="k">Bénéfice à partager</div><div class="v ${f.result>=0?'pos':'neg'}">${money(f.result)}</div></div><div class="tile"><div class="k">Part de chacun (50 %)</div><div class="v ${f.result>=0?'pos':'neg'}">${money(f.result/2)}</div></div></div>
+  <div class="balance">${bal}</div>
+  <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${col('A')}${col('B')}</div>
+  <button class="btn" data-act="settle-new">Enregistrer un versement entre associés</button>
+  ${S.settlements.length?`<h2 class="sec">Versements entre associés</h2><div class="list">${[...S.settlements].sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(s=>`<div class="card static"><div class="grow"><div class="t">${esc(pname(s.from))} → ${esc(pname(s.from==='B'?'A':'B'))}</div><div class="s">${esc(dfmt(s.date))}</div></div><div class="n">${money(s.amount)}</div><button class="btn small danger" data-act="settle-del" data-id="${esc(s.id)}">Supprimer</button></div>`).join('')}</div>`:''}
+  <h2 class="sec">Journal des entrées et sorties</h2>
+  <div class="list">${f.moves.length?f.moves.slice(0,60).map(m=>`<div class="card static"><div class="grow"><div class="t">${esc(m.label)}</div><div class="s">${esc(dfmt(m.date))} · ${esc(pname(m.by))}</div></div><div class="n" style="color:var(--${m.dir==='in'?'good':'bad'})">${m.dir==='in'?'+':'−'} ${money(m.amount)}</div></div>`).join(''):'<div class="empty">Les encaissements et les dépenses apparaîtront ici, du plus récent au plus ancien.</div>'}</div>`;
+}
+
+/* ---------- Outils d'interface ---------- */
+let toastT=0;
+function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3500)}
+function fail(e){console.error(e);const c=e&&e.code;toast(c==='invalid_argument'?"Enregistrement refusé : vous n'avez peut-être pas le droit de modifier ces données.":c==='quota_exceeded'?"Espace de stockage plein : supprimez d'anciennes données.":"Enregistrement impossible pour l'instant. Réessayez.")}
+function needDb(){if(db)return true;toast("Les données ne sont pas connectées. Ouvrez la page en étant connecté à Claude.");return false}
+function openSheet(title,body,foot){$('#sheet-title').textContent=title;$('#sheet-body').innerHTML=body;$('#sheet-foot').innerHTML=foot||'';$('#sheet').hidden=false;$('#sheet-body').scrollTop=0}
+function closeSheet(){$('#sheet').hidden=true;$('#sheet-body').innerHTML='';F=null}
+function ask(msg,yesLabel,fn){$('#confirm-msg').textContent=msg;$('#confirm-yes').textContent=yesLabel||'Supprimer';pendingConfirm=fn;$('#confirm').hidden=false}
+const val=id=>{const e=document.getElementById(id);return e?e.value.trim():''};
+const fld=(label,id,v,attrs='')=>`<label class="f">${label}<input id="${id}" value="${esc(v??'')}" ${attrs}></label>`;
+const dec='inputmode="decimal" autocomplete="off"';
+const bySelect=(id,v)=>`<label class="f">Qui ?<select id="${id}"><option value="A"${v!=='B'?' selected':''}>${esc(cfg().nameA)}</option><option value="B"${v==='B'?' selected':''}>${esc(cfg().nameB)}</option></select></label>`;
+const footSave=(act,del)=>(del?`<button class="btn danger" data-act="${del}">Supprimer</button>`:'')+`<button class="btn" data-act="${act}">Enregistrer</button>`;
+async function put(col,id,data){const ref=id?db.collection(col).doc(id):db.collection(col).doc();await ref.set(data);return ref.id}
+const strip=o=>{const c={...o};delete c.id;return c};
+let busy=false;
+async function guard(fn){if(busy)return;busy=true;try{await fn()}catch(e){fail(e)}finally{busy=false}}
+
+/* ---------- Photos et scans ---------- */
+async function shrink(file){
+  if(!/^image\//.test(file.type)||file.type==='image/gif')return file;
+  try{const bmp=await createImageBitmap(file),max=1600,r=Math.min(1,max/Math.max(bmp.width,bmp.height));
+    const c=document.createElement('canvas');c.width=Math.round(bmp.width*r);c.height=Math.round(bmp.height*r);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+    const b=await new Promise(res=>c.toBlob(res,'image/jpeg',.82));return b||file}catch(e){return file}
+}
+async function uploadFiles(input){
+  const out=[];if(!assets)return out;
+  for(const f of input.files){try{const b=await shrink(f);const a=await assets.upload(b);out.push({id:a.id,pdf:/pdf/.test(a.contentType||f.type)})}catch(e){console.error(e);toast(e&&e.code==='unsupported_type'?e.message:"Ce fichier n'a pas pu être envoyé : "+f.name)}}
+  input.value='';return out;
+}
+function filesHtml(){return (F.files||[]).map((f,i)=>`<div class="fi">${f.pdf?`<a href="${esc(blobUrl(f.id))}" target="_blank" rel="noopener">PDF</a>`:`<img src="${esc(blobUrl(f.id))}" alt="Bon d'achat ${i+1}"><button class="open" data-act="file-open" data-i="${i}" aria-label="Agrandir le bon ${i+1}"></button>`}<button class="del" data-act="file-del" data-i="${i}" aria-label="Retirer le bon ${i+1}">×</button></div>`).join('')}
+
+/* ---------- Formulaires ---------- */
+function openSettings(){
+  if(!needDb())return;const c=cfg();F={type:'settings'};
+  openSheet('Réglages',`<div class="row">${fld('Prénom du premier associé','f-na',S.cfg.nameA||'','placeholder="Associé 1"')}${fld('Prénom du second associé','f-nb',S.cfg.nameB||'','placeholder="Associé 2"')}</div>
+  ${fld('Marge souhaitée par défaut (% ajouté au coût de revient)','f-dm',c.defaultMargin,dec)}
+  <div class="hint">Exemple : coût de revient 1 000 DA et marge 50 % donnent un prix conseillé de 1 500 DA. Vous pouvez choisir une autre marge sur chaque produit.</div>
+  ${fld('Valeur d\'une heure de travail (DA) – facultatif','f-hr',c.hourlyRate||'',dec+' placeholder="0"')}
+  <div class="hint">Laissez à 0 pour ne compter que les matières et l'emballage. Si vous mettez un montant, le temps de fabrication de chaque produit s'ajoute à son coût.</div>
+  ${fld('Frais généraux (% ajouté au coût des matières) – facultatif','f-oh',c.overheadPct||'',dec+' placeholder="0"')}
+  <div class="hint">Pour couvrir électricité, gaz, transport, casse… Par exemple 10 %.</div>`,'<button class="btn ghost" data-act="logout">Se déconnecter</button>'+footSave('settings-save'));
+}
+function openMaterial(id){
+  if(!needDb())return;const m=id?byId('materials',id):null;F={type:'mat',id};
+  const s=m?matStats()[id]:null;
+  openSheet(m?'Modifier la matière':'Nouvelle matière',`${fld('Nom','f-name',m?.name,'placeholder="Chocolat noir, ruban satin, boîte 9 cases…"')}
+  <div class="row"><label class="f">Type<select id="f-cat"><option value="matiere">Matière première</option><option value="emballage"${m?.cat==='emballage'?' selected':''}>Emballage</option></select></label>${fld('Unité','f-unit',m?.unit,'list="units" placeholder="kg, m, pièce…"')}</div>
+  ${fld('Seuil d\'alerte stock bas (dans cette unité)','f-alert',m?.alert||'',dec+' placeholder="0 = pas d\'alerte"')}
+  <div class="row">${fld('Stock de départ','f-s0',m?.stock0||'',dec+' placeholder="0"')}${fld('Prix par unité au départ (DA)','f-c0',m?.cost0||'',dec+' placeholder="0"')}</div>
+  <div class="hint">Le stock de départ est ce que vous aviez avant d'utiliser l'application. Ensuite, chaque achat ajoute au stock et chaque commande fabriquée en retire.</div>
+  ${m?`<div class="tile"><div class="k">Stock calculé aujourd'hui</div><div class="v">${qty(s.stock)} ${esc(m.unit)}</div><div class="k" style="margin-top:4px">Prix moyen d'achat : ${money(s.avg)} / ${esc(m.unit)}</div></div>${fld('Inventaire : stock réellement compté (laisser vide si correct)','f-count','',dec)}`:''}`,footSave('mat-save',m?'mat-del':null));
+}
+function matOptions(sel,withNew){return '<option value="">Choisir…</option>'+[...S.materials].sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(m=>`<option value="${esc(m.id)}"${m.id===sel?' selected':''}>${esc(m.name)} (${esc(m.unit)})</option>`).join('')+(withNew?`<option value="__new"${sel==='__new'?' selected':''}>+ Nouvelle matière…</option>`:'')}
+function purchaseLines(){
+  return F.lines.map((l,i)=>{const m=byId('materials',l.materialId);return `<div class="line" data-i="${i}">
+    <label class="f">Matière<select data-k="materialId" id="pl-m-${i}">${matOptions(l.materialId,true)}</select></label>
+    ${l.materialId==='__new'?`<div class="row"><label class="f">Nom<input data-k="newName" id="pl-n-${i}" value="${esc(l.newName||'')}"></label><label class="f">Unité<input data-k="newUnit" id="pl-u-${i}" list="units" value="${esc(l.newUnit||'')}" placeholder="kg, m, pièce…"></label></div><label class="f">Type<select data-k="newCat" id="pl-c-${i}"><option value="matiere">Matière première</option><option value="emballage"${l.newCat==='emballage'?' selected':''}>Emballage</option></select></label>`:''}
+    <div class="row"><label class="f">Quantité${m?' ('+esc(m.unit)+')':''}<input data-k="qty" id="pl-q-${i}" value="${esc(l.qty||'')}" ${dec}></label><label class="f">Prix payé pour cette ligne (DA)<input data-k="total" id="pl-t-${i}" value="${esc(l.total||'')}" ${dec}></label></div>
+    <button class="x" data-act="line-del" data-i="${i}">Retirer cette ligne</button></div>`}).join('');
+}
+function openPurchase(id){
+  if(!needDb())return;const p=id?byId('purchases',id):null;
+  F={type:'purchase',id,lines:p?(p.lines||[]).map(l=>({...l})):[{materialId:S.materials.length?'':'__new'}],files:(p?.receiptIds||[]).map(x=>typeof x==='string'?{id:x}:{...x}),
+    redraw(){$('#lines').innerHTML=purchaseLines();this.sum()},sum(){$('#p-total').textContent=money(this.lines.reduce((a,l)=>a+num(l.total),0))},onLine(k){if(k==='materialId')this.redraw();else this.sum()},blank:()=>({materialId:''})};
+  openSheet(p?'Modifier l\'achat':'Nouvel achat',`<div class="row">${fld('Date','f-date',p?.date||today(),'type="date"')}${bySelect('f-by',p?.paidBy)}</div>
+  ${fld('Fournisseur ou magasin','f-sup',p?.supplier,'placeholder="Facultatif"')}
+  <h2 class="sec" style="margin:4px 0 0">Ce que vous avez acheté</h2><div id="lines" class="list"></div>
+  <button class="btn ghost" data-act="line-add">Ajouter une ligne</button>
+  <div class="tile"><div class="k">Total de l'achat</div><div class="v" id="p-total"></div></div>
+  <h2 class="sec" style="margin:4px 0 0">Bon d'achat ou ticket</h2>
+  ${assets?`<input type="file" id="f-files" accept="image/*,application/pdf" multiple><div class="hint">Sur téléphone, ce bouton propose aussi de prendre le bon en photo.</div>`:'<div class="hint">L\'ajout de scans est réservé aux personnes qui ont le niveau Éditeur sur cette page.</div>'}
+  <div class="files" id="files"></div>
+  <label class="f">Note<textarea id="f-note">${esc(p?.note||'')}</textarea></label>`,footSave('purchase-save',p?'purchase-del':null));
+  F.redraw();$('#files').innerHTML=filesHtml();
+}
+function recipeLines(){
+  return F.lines.map((l,i)=>`<div class="line" data-i="${i}"><div class="row"><label class="f" style="flex:2">Matière ou emballage<select data-k="materialId" id="rl-m-${i}">${matOptions(l.materialId,false)}</select></label><label class="f">Quantité<input data-k="qty" id="rl-q-${i}" value="${esc(l.qty||'')}" ${dec}></label></div><div class="row between"><span class="hint" id="rc-${i}"></span><button class="x" data-act="line-del" data-i="${i}">Retirer</button></div></div>`).join('');
+}
+function updProd(){
+  const ms=matStats();
+  F.lines.forEach((l,i)=>{const s=ms[l.materialId],m=byId('materials',l.materialId),e=document.getElementById('rc-'+i);if(e)e.textContent=s&&m?`${qty(num(l.qty))} ${m.unit} × ${money(s.avg)} = ${money(num(l.qty)*s.avg)}`:''});
+  const c=priceFrom(costOf(F.lines,val('f-labor'),ms),val('f-margin'),val('f-price'));
+  $('#pp').innerHTML=`<table class="kv"><tr><td>Matières premières</td><td>${money(c.mat)}</td></tr><tr><td>Emballage</td><td>${money(c.emb)}</td></tr>${c.labor?`<tr><td>Temps de travail</td><td>${money(c.labor)}</td></tr>`:''}${c.over?`<tr><td>Frais généraux</td><td>${money(c.over)}</td></tr>`:''}<tr class="tot"><td>Coût de revient</td><td>${money(c.total)}</td></tr></table>
+  <div class="k hint" style="margin-top:10px">Prix de vente conseillé (marge ${pct(c.margin)})</div><div class="big">${money(c.suggested)}</div>
+  <table class="kv" style="margin-top:8px"><tr><td>Prix de vente retenu</td><td>${money(c.price)}</td></tr><tr><td>Bénéfice par pièce</td><td style="color:var(--${c.profit>=0?'good':'bad'})">${money(c.profit)}</td></tr><tr><td>Taux de marge (bénéfice ÷ coût)</td><td>${pct(c.rateCost)}</td></tr><tr class="tot"><td>Taux de marque (bénéfice ÷ prix)</td><td>${pct(c.ratePrice)}</td></tr></table>`;
+}
+function openProduct(id){
+  if(!needDb())return;const p=id?byId('products',id):null;
+  F={type:'prod',id,lines:p?(p.recipe||[]).map(l=>({...l})):[{materialId:''}],redraw(){$('#lines').innerHTML=recipeLines();updProd()},onLine(){updProd()},blank:()=>({materialId:''})};
+  const cats=[...new Set(S.products.map(x=>x.category).filter(Boolean))];
+  const ph=id?S.photos.filter(x=>x.productId===id):[];
+  openSheet(p?'Fiche produit':'Nouveau produit',`${fld('Nom du produit','f-name',p?.name,'placeholder="Boîte 9 chocolats personnalisés…"')}
+  ${fld('Catégorie','f-cat',p?.category,'list="cats" placeholder="Chocolats, gâteaux, fleurs en satin…"')}<datalist id="cats">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+  ${ph.length?`<div class="files">${ph.map(x=>`<div class="fi"><img src="${esc(blobUrl(x.assetId))}" alt="${esc(x.caption||'Photo')}"></div>`).join('')}</div>`:''}
+  <h2 class="sec" style="margin:4px 0 0">Recette pour une pièce</h2>
+  <div class="hint">${S.materials.length?'Indiquez ce qu\'il faut pour fabriquer une seule pièce, emballage compris.':'Créez d\'abord vos matières dans l\'onglet Stock (ou en enregistrant un achat), puis revenez ici.'}</div>
+  <div id="lines" class="list"></div><button class="btn ghost" data-act="line-add">Ajouter une matière</button>
+  ${fld('Temps de fabrication par pièce (minutes) – facultatif','f-labor',p?.laborMin||'',dec+' placeholder="0"')}
+  <div class="row">${fld('Marge souhaitée (%)','f-margin',p?.marginPct??'',dec+` placeholder="${esc(cfg().defaultMargin)}"`)}${fld('Prix de vente fixé (DA)','f-price',p?.price||'',dec+' placeholder="Prix conseillé"')}</div>
+  <div class="panel" id="pp"></div>
+  <label class="f">Note<textarea id="f-note">${esc(p?.note||'')}</textarea></label>`,footSave('prod-save',p?'prod-del':null));
+  F.redraw();
+}
+function prodOptions(sel){return '<option value="">Choisir…</option>'+[...S.products].sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(p=>`<option value="${esc(p.id)}"${p.id===sel?' selected':''}>${esc(p.name)}</option>`).join('')}
+function orderLines(){
+  return F.lines.map((l,i)=>`<div class="line" data-i="${i}"><label class="f">Produit<select data-k="productId" id="ol-p-${i}">${prodOptions(l.productId)}</select></label><div class="row"><label class="f">Quantité<input data-k="qty" id="ol-q-${i}" value="${esc(l.qty??'')}" ${dec}></label><label class="f">Prix unitaire (DA)<input data-k="unitPrice" id="ol-u-${i}" value="${esc(l.unitPrice??'')}" ${dec}></label></div><button class="x" data-act="line-del" data-i="${i}">Retirer cette ligne</button></div>`).join('');
+}
+function openOrderForm(id){
+  if(!needDb())return;const o=id?byId('orders',id):null;
+  F={type:'order',id,lines:o?(o.lines||[]).map(l=>({...l})):[{productId:'',qty:1}],
+    redraw(){$('#lines').innerHTML=orderLines();this.sum()},sum(){$('#o-total').textContent=money(this.lines.reduce((a,l)=>a+num(l.qty)*num(l.unitPrice),0))},
+    onLine(k,i){if(k==='productId'){const p=byId('products',this.lines[i].productId);if(p){this.lines[i].unitPrice=pricing(p,matStats()).price;if(!num(this.lines[i].qty))this.lines[i].qty=1}this.redraw()}else this.sum()},blank:()=>({productId:'',qty:1})};
+  openSheet(o?'Modifier la commande':'Nouvelle commande',`<div class="row">${fld('Client','f-client',o?.client)}${fld('Téléphone','f-phone',o?.phone,'inputmode="tel" autocomplete="off"')}</div>
+  <div class="row">${fld('Date de commande','f-date',o?.date||today(),'type="date"')}${fld('Date de livraison','f-deliv',o?.deliveryDate||'','type="date"')}</div>
+  <h2 class="sec" style="margin:4px 0 0">Produits commandés</h2>${S.products.length?'':'<div class="hint">Créez d\'abord vos produits dans l\'onglet Produits.</div>'}
+  <div id="lines" class="list"></div><button class="btn ghost" data-act="line-add">Ajouter un produit</button>
+  <div class="tile"><div class="k">Total de la commande</div><div class="v" id="o-total"></div></div>
+  ${o?'':`<div class="row">${fld('Acompte reçu (DA)','f-dep','',dec+' placeholder="0"')}${bySelect('f-depby','A')}</div>`}
+  <label class="f">Personnalisation, note<textarea id="f-note">${esc(o?.note||'')}</textarea></label>`,footSave('order-save'));
+  F.redraw();
+}
+function openOrder(id){
+  const o=byId('orders',id);if(!o)return;F={type:'orderView',id};
+  const t=orderTotal(o),paid=orderPaid(o),cost=orderCost(o),st=STATUS[o.status]||STATUS.commande;
+  const sb=(s,l,cls='ghost')=>o.status===s?'':`<button class="btn small ${cls}" data-act="order-status" data-val="${s}">${l}</button>`;
+  openSheet(o.client||'Commande',`<div class="row"><span class="pill ${st[1]}">${st[0]}</span>${o.deliveryDate?`<span class="pill">Livraison ${esc(dfmt(o.deliveryDate))}</span>`:''}${o.phone?`<span class="pill">${esc(o.phone)}</span>`:''}</div>
+  <table class="kv">${(o.lines||[]).map(l=>`<tr><td>${qty(l.qty)} × ${esc(l.name||'')}</td><td>${money(num(l.qty)*num(l.unitPrice))}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td>${money(t)}</td></tr></table>
+  ${o.note?`<div class="hint">${esc(o.note)}</div>`:''}
+  <div class="tiles"><div class="tile"><div class="k">Coût de revient</div><div class="v">${money(cost)}</div></div><div class="tile"><div class="k">Bénéfice prévu</div><div class="v ${t-cost>=0?'pos':'neg'}">${money(t-cost)}</div></div></div>
+  <h2 class="sec" style="margin:4px 0 0">Avancement</h2>
+  <div class="row">${sb('commande','Remettre à fabriquer')}${sb('prete','Fabriquée, prête','')}${sb('livree','Livrée','')}${sb('annulee','Annuler la commande','danger')}</div>
+  <div class="hint">${o.consumed?'Les matières de cette commande ont été retirées du stock.':'Les matières seront retirées du stock quand la commande passera à « Fabriquée ».'}</div>
+  <h2 class="sec" style="margin:4px 0 0">Paiements · reste ${money(Math.max(0,t-paid))}</h2>
+  <div class="list">${(o.payments||[]).map((p,i)=>`<div class="card static"><div class="grow"><div class="t">${money(p.amount)}</div><div class="s">${esc(dfmt(p.date))} · reçu par ${esc(pname(p.by))}</div></div><button class="btn small danger" data-act="pay-del" data-i="${i}">Supprimer</button></div>`).join('')||'<div class="hint">Aucun paiement reçu.</div>'}</div>
+  <div class="line"><div class="row">${fld('Montant reçu (DA)','f-pay',t-paid>0?Math.round(t-paid):'',dec)}${bySelect('f-payby','A')}</div><button class="btn small" data-act="pay-add">Ajouter ce paiement</button></div>`,
+  `<button class="btn danger" data-act="order-del">Supprimer</button><button class="btn ghost" data-act="order-edit">Modifier</button>`);
+}
+function openExpense(id){
+  if(!needDb())return;const p=id?byId('expenses',id):null;F={type:'exp',id};
+  openSheet(p?'Modifier la dépense':'Nouvelle dépense',`${fld('Libellé','f-label',p?.label,'placeholder="Livraison, publicité, moule…"')}<div class="row">${fld('Montant (DA)','f-amount',p?.amount||'',dec)}${fld('Date','f-date',p?.date||today(),'type="date"')}</div>${bySelect('f-by',p?.paidBy)}`,footSave('exp-save',p?'exp-del':null));
+}
+function openSettle(){
+  if(!needDb())return;F={type:'settle'};const c=cfg();
+  openSheet('Versement entre associés',`<label class="f">Sens du versement<select id="f-from"><option value="A">${esc(c.nameA)} verse à ${esc(c.nameB)}</option><option value="B"${finance().aOwesB<0?' selected':''}>${esc(c.nameB)} verse à ${esc(c.nameA)}</option></select></label><div class="row">${fld('Montant (DA)','f-amount',Math.round(Math.abs(finance().aOwesB))||'',dec)}${fld('Date','f-date',today(),'type="date"')}</div>`,footSave('settle-save'));
+}
+function openPhotoForm(){
+  if(!needDb()||!assets)return;F={type:'photo'};
+  openSheet('Ajouter des photos',`<input type="file" id="f-files" accept="image/*" multiple>${fld('Légende','f-cap','','placeholder="Facultatif"')}<label class="f">Produit lié<select id="f-prod">${prodOptions('').replace('Choisir…','Aucun')}</select></label><div class="hint">La première photo liée à un produit sert de vignette sur sa fiche.</div>`,`<button class="btn" data-act="photo-save">Envoyer</button>`);
+}
+
+/* ---------- Enregistrements ---------- */
+const A={
+  async 'settings-save'(){await db.doc('config/main').set({...S.cfg,nameA:val('f-na'),nameB:val('f-nb'),defaultMargin:num(val('f-dm')),hourlyRate:num(val('f-hr')),overheadPct:num(val('f-oh'))});closeSheet();toast('Réglages enregistrés')},
+  async 'mat-save'(){
+    const name=val('f-name');if(!name)return toast('Indiquez le nom de la matière.');
+    const old=F.id?strip(byId('materials',F.id)||{}):{};
+    const d={...old,name,cat:val('f-cat'),unit:val('f-unit')||'pièce',alert:num(val('f-alert')),stock0:num(val('f-s0')),cost0:num(val('f-c0'))};
+    const counted=val('f-count');
+    if(F.id&&counted!==''){const prev=byId('materials',F.id);S.materials=S.materials.map(m=>m.id===F.id?{...m,...d,adjust:0}:m);const s=matStats()[F.id];d.adjust=num(counted)-s.stock;S.materials=S.materials.map(m=>m.id===F.id?prev:m)}
+    await put('materials',F.id,d);closeSheet();toast('Matière enregistrée');
+  },
+  'mat-del'(){const id=F.id,used=S.products.some(p=>(p.recipe||[]).some(r=>r.materialId===id));ask(used?'Cette matière est utilisée dans des recettes. La supprimer enlèvera son coût de ces produits. Continuer ?':'Supprimer cette matière ?','Supprimer',async()=>{await db.collection('materials').doc(id).delete();closeSheet()})},
+  async 'purchase-save'(){
+    const lines=F.lines.filter(l=>l.materialId&&(num(l.qty)||num(l.total)));
+    if(!lines.length)return toast('Ajoutez au moins une ligne avec une matière et une quantité.');
+    for(const l of lines){if(l.materialId==='__new'&&!String(l.newName||'').trim())return toast('Donnez un nom à la nouvelle matière.');if(num(l.qty)<=0)return toast('Chaque ligne doit avoir une quantité.')}
+    const out=[];
+    for(const l of lines){let mid=l.materialId;if(mid==='__new'){mid=await put('materials',null,{name:String(l.newName).trim(),unit:String(l.newUnit||'').trim()||'pièce',cat:l.newCat==='emballage'?'emballage':'matiere',alert:0,stock0:0,cost0:0});l.materialId=mid}out.push({materialId:mid,qty:num(l.qty),total:num(l.total)})}
+    const old=F.id?strip(byId('purchases',F.id)||{}):{};
+    await put('purchases',F.id,{...old,date:val('f-date')||today(),paidBy:val('f-by'),supplier:val('f-sup'),note:val('f-note'),lines:out,total:out.reduce((a,l)=>a+l.total,0),receiptIds:F.files.map(f=>({id:f.id,pdf:!!f.pdf}))});
+    closeSheet();toast('Achat enregistré, stock mis à jour');
+  },
+  'purchase-del'(){const id=F.id;ask('Supprimer cet achat ? Les quantités seront retirées du stock.','Supprimer',async()=>{await db.collection('purchases').doc(id).delete();closeSheet()})},
+  async 'prod-save'(){
+    const name=val('f-name');if(!name)return toast('Indiquez le nom du produit.');
+    const old=F.id?strip(byId('products',F.id)||{}):{};const mg=val('f-margin');
+    await put('products',F.id,{...old,name,category:val('f-cat'),recipe:F.lines.filter(l=>l.materialId&&num(l.qty)>0).map(l=>({materialId:l.materialId,qty:num(l.qty)})),laborMin:num(val('f-labor')),marginPct:mg===''?null:num(mg),price:num(val('f-price')),note:val('f-note')});
+    closeSheet();toast('Produit enregistré');
+  },
+  'prod-del'(){const id=F.id;ask('Supprimer ce produit ? Les commandes déjà saisies ne changent pas.','Supprimer',async()=>{await db.collection('products').doc(id).delete();closeSheet()})},
+  async 'order-save'(){
+    const ms=matStats();
+    const lines=F.lines.filter(l=>l.productId&&num(l.qty)>0).map(l=>{const p=byId('products',l.productId);return{productId:l.productId,name:p?p.name:(l.name||''),qty:num(l.qty),unitPrice:num(l.unitPrice),unitCost:p?costOf(p.recipe,p.laborMin,ms).total:num(l.unitCost)}});
+    if(!lines.length)return toast('Ajoutez au moins un produit.');
+    const old=F.id?strip(byId('orders',F.id)||{}):{status:'commande',payments:[]};
+    const d={...old,client:val('f-client'),phone:val('f-phone'),date:val('f-date')||today(),deliveryDate:val('f-deliv'),note:val('f-note'),lines};
+    if(old.consumed)d.consumed=consumptionFor(lines);
+    if(!F.id&&num(val('f-dep'))>0)d.payments=[{date:d.date,amount:num(val('f-dep')),by:val('f-depby')}];
+    const id=F.id;await put('orders',id,d);closeSheet();toast('Commande enregistrée');
+  },
+  async 'order-status'(el){
+    const o=byId('orders',F.id);if(!o)return;const s=el.dataset.val,patch={status:s};
+    if((s==='prete'||s==='livree')&&!o.consumed){const ms=matStats();patch.consumed=consumptionFor(o.lines);patch.lines=(o.lines||[]).map(l=>{const p=byId('products',l.productId);return{...l,unitCost:p?costOf(p.recipe,p.laborMin,ms).total:num(l.unitCost)}})}
+    if(s==='commande'&&o.consumed)patch.consumed=null;
+    const id=F.id;await db.collection('orders').doc(id).update(patch);Object.assign(o,patch);openOrder(id);
+  },
+  async 'pay-add'(){const o=byId('orders',F.id),a=num(val('f-pay'));if(!o)return;if(a<=0)return toast('Indiquez le montant reçu.');const payments=[...(o.payments||[]),{date:today(),amount:a,by:val('f-payby')}];const id=F.id;await db.collection('orders').doc(id).update({payments});o.payments=payments;openOrder(id);toast('Paiement ajouté')},
+  'pay-del'(el){const id=F.id,i=+el.dataset.i;ask('Supprimer ce paiement ?','Supprimer',async()=>{const o=byId('orders',id);const payments=(o.payments||[]).filter((_,j)=>j!==i);await db.collection('orders').doc(id).update({payments});o.payments=payments;openOrder(id)})},
+  'order-edit'(){openOrderForm(F.id)},
+  'order-del'(){const id=F.id;ask('Supprimer cette commande et ses paiements ?','Supprimer',async()=>{await db.collection('orders').doc(id).delete();closeSheet()})},
+  async 'exp-save'(){const a=num(val('f-amount'));if(a<=0)return toast('Indiquez le montant.');await put('expenses',F.id,{label:val('f-label'),amount:a,date:val('f-date')||today(),paidBy:val('f-by')});closeSheet();toast('Dépense enregistrée')},
+  'exp-del'(){const id=F.id;ask('Supprimer cette dépense ?','Supprimer',async()=>{await db.collection('expenses').doc(id).delete();closeSheet()})},
+  async 'settle-save'(){const a=num(val('f-amount'));if(a<=0)return toast('Indiquez le montant.');await put('settlements',null,{from:val('f-from'),amount:a,date:val('f-date')||today()});closeSheet();toast('Versement enregistré')},
+  'settle-del'(el){const id=el.dataset.id;ask('Supprimer ce versement ?','Supprimer',async()=>{await db.collection('settlements').doc(id).delete()})},
+  async 'photo-save'(){
+    const inp=$('#f-files');if(!inp.files.length)return toast('Choisissez au moins une photo.');
+    toast('Envoi des photos…');const cap=val('f-cap'),pid=val('f-prod');const up=await uploadFiles(inp);
+    for(const f of up)await put('photos',null,{assetId:f.id,caption:cap,productId:pid,date:new Date().toISOString()});
+    closeSheet();if(up.length)toast(up.length+' photo(s) ajoutée(s)');
+  },
+  'photo-del'(){const p=lightPhoto;if(!p||!p.id)return;ask('Supprimer définitivement cette photo ?','Supprimer',async()=>{await db.collection('photos').doc(p.id).delete();try{if(assets)await assets.delete(p.assetId)}catch(e){console.error(e)}$('#light').hidden=true})},
+  'file-del'(el){const i=+el.dataset.i;ask('Retirer ce bon de l\'achat ?','Retirer',async()=>{if(!F||!F.files)return;F.files.splice(i,1);$('#files').innerHTML=filesHtml()})},
+  'file-open'(el){const f=F.files[+el.dataset.i];light({assetId:f.id,caption:'Bon d\'achat'},false)},
+  'line-add'(){F.lines.push(F.blank());F.redraw()},
+  'line-del'(el){F.lines.splice(+el.dataset.i,1);F.redraw()},
+  'logout':()=>sb.auth.signOut().then(()=>location.reload()),
+  'settings':openSettings,'mat-new':()=>openMaterial(),'mat-open':el=>openMaterial(el.dataset.id),
+  'purchase-new':()=>openPurchase(),'purchase-open':el=>openPurchase(el.dataset.id),
+  'prod-new':()=>openProduct(),'prod-open':el=>openProduct(el.dataset.id),
+  'order-new':()=>{if(needDb())openOrderForm()},'order-open':el=>openOrder(el.dataset.id),
+  'exp-new':()=>openExpense(),'exp-open':el=>openExpense(el.dataset.id),'settle-new':openSettle,'photo-new':openPhotoForm,
+  'photo-open'(el){const p=byId('photos',el.dataset.id);if(p)light(p,true)},
+  'light-close'(){$('#light').hidden=true},
+  'close':closeSheet,
+  'seg'(el){ui[el.dataset.key]=el.dataset.val;render()},
+  'confirm-no'(){$('#confirm').hidden=true;pendingConfirm=null},
+  async 'confirm-yes'(){const fn=pendingConfirm;pendingConfirm=null;$('#confirm').hidden=true;if(fn)await fn()}
+};
+function light(p,canDelete){lightPhoto=canDelete?p:null;$('#light-img').src=blobUrl(p.assetId);const pr=p.productId&&byId('products',p.productId);$('#light-cap').textContent=[p.caption,pr&&pr.name].filter(Boolean).join(' · ');$('#light-del').hidden=!(canDelete&&assets);$('#light').hidden=false}
+
+document.addEventListener('click',e=>{
+  const tab=e.target.closest('[data-tab]');if(tab){ui.tab=tab.dataset.tab;$('#view').scrollTop=0;render();return}
+  const el=e.target.closest('[data-act]');if(!el)return;
+  if(e.target.id==='sheet')return;
+  const fn=A[el.dataset.act];if(fn)guard(()=>fn(el));
+});
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'&&F&&(F.type==='orderView'))closeSheet()});
+function lineSync(e){
+  const t=e.target;if(!F)return;
+  if(t.dataset.k&&F.lines){const row=t.closest('[data-i]');if(row){const i=+row.dataset.i;if(F.lines[i]){F.lines[i][t.dataset.k]=t.value;if(e.type==='change'||t.tagName!=='SELECT')F.onLine&&F.onLine(t.dataset.k,i)}}return}
+  if(F.type==='prod'&&/^f-(labor|margin|price)$/.test(t.id))updProd();
+}
+$('#sheet-body').addEventListener('input',e=>{if(e.target.tagName!=='SELECT')lineSync(e)});
+$('#sheet-body').addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.id==='f-files'&&F&&F.type==='purchase'){toast('Envoi du bon…');const up=await uploadFiles(t);if(F&&F.files){F.files.push(...up);$('#files').innerHTML=filesHtml();if(up.length)toast('Bon ajouté')}return}
+  if(t.tagName==='SELECT')lineSync(e);
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#confirm').hidden){A['confirm-no']()}else if(!$('#light').hidden){$('#light').hidden=true}else if(!$('#sheet').hidden)closeSheet()}});
+
+/* ---------- Connexion aux données ---------- */
+function note(msg){const n=$('#note');n.textContent=msg||'';n.hidden=!msg}
+function checkLoaded(){if(COLS.every(c=>loaded[c])&&loaded.cfg){clearTimeout(loadTimer);note('')}}
+function onDbErr(e){console.error(e);clearTimeout(loadTimer);note("La connexion aux données a été interrompue. Rechargez la page pour reprendre.")}
+const sb=window.supabase.createClient(SB_URL,SB_KEY);
+const newId=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
+const meta={fromCache:false,hasPendingWrites:false};
+const listeners=new Map();
+async function fetchCol(col){const {data,error}=await sb.from('records').select('id,data').eq('col',col);if(error)throw error;return data}
+function subscribe(col,id,cb){
+  const run=async()=>{try{
+    const rows=await fetchCol(col);
+    if(id){const r=rows.find(x=>x.id===id);cb({id,exists:!!r,data:()=>r?r.data:undefined,metadata:meta})}
+    else cb({docs:rows.map(r=>({id:r.id,exists:true,data:()=>r.data,metadata:meta})),size:rows.length,empty:!rows.length,metadata:meta});
+  }catch(e){onDbErr(e)}};
+  if(!listeners.has(col))listeners.set(col,new Set());
+  listeners.get(col).add(run);run();
+  return()=>listeners.get(col)?.delete(run);
+}
+const refresh=col=>listeners.get(col)?.forEach(f=>f());
+function docRef(col,id){
+  const now=()=>new Date().toISOString();
+  return{id,
+    async set(data){const {error}=await sb.from('records').upsert({col,id,data,updated_at:now()});if(error)throw error;refresh(col)},
+    async update(patch){
+      const {data:cur,error:e1}=await sb.from('records').select('data').eq('col',col).eq('id',id).maybeSingle();
+      if(e1)throw e1;if(!cur)throw new Error('Document introuvable');
+      const {error}=await sb.from('records').update({data:{...cur.data,...patch},updated_at:now()}).eq('col',col).eq('id',id);
+      if(error)throw error;refresh(col)},
+    async delete(){const {error}=await sb.from('records').delete().eq('col',col).eq('id',id);if(error)throw error;refresh(col)}
+  }
+}
+const database={
+  collection:col=>({
+    doc:id=>docRef(col,id||newId()),
+    async add(data){const r=docRef(col,newId());await r.set(data);return r},
+    onSnapshot:cb=>subscribe(col,null,cb)
+  }),
+  doc:path=>{const i=path.lastIndexOf('/'),col=path.slice(0,i),id=path.slice(i+1);return{
+    id,set:d=>docRef(col,id).set(d),update:p=>docRef(col,id).update(p),delete:()=>docRef(col,id).delete(),
+    onSnapshot:cb=>subscribe(col,id,cb)}}
+};
+sb.channel('records-live').on('postgres_changes',{event:'*',schema:'public',table:'records'},p=>{
+  const col=(p.new&&p.new.col)||(p.old&&p.old.col);if(col)refresh(col)}).subscribe();
+const assetsApi={
+  async upload(blob){
+    const ext=(blob.type.split('/')[1]||'bin').replace(/[^a-z0-9]/gi,'').slice(0,5);
+    const path=newId()+'.'+ext;
+    const {error}=await sb.storage.from(BUCKET).upload(path,blob,{contentType:blob.type,cacheControl:'31536000'});
+    if(error)throw error;
+    return{id:path,url:publicUrl(path),contentType:blob.type}
+  },
+  async delete(path){const {error}=await sb.storage.from(BUCKET).remove([path]);if(error)throw error}
+};
+let connected=false;
+function connect(){
+  if(connected)return;connected=true;
+  db=database;assets=assetsApi;
+  loadTimer=setTimeout(()=>note("Les données ne répondent pas encore. Ce qui s'affiche peut ne pas être à jour."),10000);
+  COLS.forEach(c=>database.collection(c).onSnapshot(snap=>{S[c]=snap.docs.map(x=>({id:x.id,...x.data()}));loaded[c]=true;checkLoaded();scheduleRender()}));
+  database.doc('config/main').onSnapshot(snap=>{S.cfg=snap.exists?{...snap.data()}:{};loaded.cfg=true;checkLoaded();scheduleRender()});
+  scheduleRender();
+}
+async function signIn(e){
+  e.preventDefault();const btn=$('#l-btn');btn.disabled=true;
+  const {error}=await sb.auth.signInWithPassword({email:val('l-mail'),password:$('#l-pw').value});
+  btn.disabled=false;
+  $('#l-err').textContent=error?"Connexion refusée : vérifiez l'adresse e-mail et le mot de passe.":'';
+}
+$('#l-form').addEventListener('submit',signIn);
+sb.auth.onAuthStateChange((_ev,session)=>{
+  if(session){$('#login').hidden=true;connect()}else{$('#login').hidden=false}
+});
+render();
+</script>
+</body>
+</html>
